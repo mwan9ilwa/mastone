@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { motion } from "motion/react";
+import { ArrowRight } from "lucide-react";
 import { Reveal, SectionLabel } from "@/components/reveal";
 import { ContentIcon } from "@/components/content-icons";
 import type { Service } from "@/lib/content/schema";
 
 export function Services({ services }: { services: Service[] }) {
+  if (!services.length) return null;
   return (
     <section id="services" className="relative overflow-hidden bg-navy-900 py-24 text-white sm:py-32">
       <div className="bg-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
@@ -31,7 +34,7 @@ export function Services({ services }: { services: Service[] }) {
                 className="group relative h-full overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] p-8 backdrop-blur transition-colors duration-500 hover:border-brand/50 hover:bg-white/[0.06]"
               >
                 <span className="absolute top-6 right-7 font-heading text-6xl font-bold text-white/5 transition-colors duration-500 group-hover:text-brand/15">
-                  0{i + 1}
+                  {String(i + 1).padStart(2, "0")}
                 </span>
                 <div className="grid size-14 place-items-center rounded-2xl bg-brand/15 text-brand transition-all duration-500 group-hover:rotate-6 group-hover:bg-brand group-hover:text-navy-900">
                   <ContentIcon name={s.icon} className="size-7" />
@@ -43,6 +46,16 @@ export function Services({ services }: { services: Service[] }) {
             </Reveal>
           ))}
         </div>
+
+        <Reveal className="mt-12 text-center">
+          <Link
+            href="/services"
+            className="group inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-6 py-3 text-sm font-semibold text-white transition-colors hover:border-brand hover:bg-brand hover:text-navy-900"
+          >
+            Explore spare parts &amp; after-sales servicing
+            <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        </Reveal>
       </div>
     </section>
   );

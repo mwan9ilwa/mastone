@@ -18,11 +18,22 @@ export function AdminNav() {
         <Link href="/admin">
           <Image src="/images/logo-white.png" alt="Mastone Investments" width={354} height={101} className="h-8 w-auto" />
         </Link>
-        <form action={logout} className="lg:hidden">
-          <button type="submit" aria-label="Sign out" className="grid size-9 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white">
-            <LogOut className="size-4" />
-          </button>
-        </form>
+        <div className="flex items-center gap-1 lg:hidden">
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="View website"
+            className="grid size-9 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"
+          >
+            <ExternalLink className="size-4" />
+          </a>
+          <form action={logout}>
+            <button type="submit" aria-label="Sign out" className="grid size-9 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white">
+              <LogOut className="size-4" />
+            </button>
+          </form>
+        </div>
       </div>
       <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-visible">
         {links.map((l) => {
@@ -43,7 +54,7 @@ export function AdminNav() {
         })}
       </nav>
       <div className="hidden gap-1 border-t border-white/10 p-3 lg:grid">
-        <a href="/" target="_blank" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/70 hover:bg-white/10 hover:text-white">
+        <a href="/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/70 hover:bg-white/10 hover:text-white">
           <ExternalLink className="size-4" /> View website
         </a>
         <form action={logout}>

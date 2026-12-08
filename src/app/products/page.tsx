@@ -9,7 +9,7 @@ import { getContent } from "@/lib/content/store";
 import { collectionJsonLd, serializeJsonLd } from "@/lib/json-ld";
 import { pageMetadata } from "@/lib/metadata";
 
-const title = "Construction, Mining & Agricultural Equipment for Sale in Zambia";
+const title = "Equipment & Generators for Sale in Zambia";
 
 export async function generateMetadata(): Promise<Metadata> {
   const catalog = buildCatalog((await getContent()).productCategories);
@@ -92,6 +92,7 @@ export default async function ProductsPage() {
       <CtaBand
         title="Not sure which machine you need?"
         phone={content.company.phone}
+        whatsapp={content.company.whatsapp}
         message="Hello Mastone, I'd like advice on choosing equipment."
       />
     </>

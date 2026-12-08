@@ -58,12 +58,8 @@ export function Products({ productCategories }: { productCategories: CatalogCate
           </Reveal>
 
           {productCategories.map((c) => (
-            <TabsContent key={c.id} value={c.id} className="mt-8">
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="mb-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-center"
-              >
+            <TabsContent key={c.id} value={c.id} forceMount className="mt-8 data-[state=inactive]:hidden">
+              <div className="mb-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <p className="text-base text-muted-foreground">{c.blurb}</p>
                 <Link
                   href={c.href}
@@ -72,7 +68,7 @@ export function Products({ productCategories }: { productCategories: CatalogCate
                   View all {c.label}
                   <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
                 </Link>
-              </motion.div>
+              </div>
               <ProductGrid category={c} />
             </TabsContent>
           ))}
@@ -82,19 +78,14 @@ export function Products({ productCategories }: { productCategories: CatalogCate
   );
 }
 
-/** Cards for a category's products, staggering in on mount. */
+/** Cards for a category's products, rendered immediately visible in SSR HTML for crawlers. */
 export function ProductGrid({ category, products = category.products }: { category: CatalogCategory; products?: CatalogProduct[] }) {
   return (
-    <motion.div
-      className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4"
-      initial="hidden"
-      animate="show"
-      variants={{ show: { transition: { staggerChildren: 0.08 } } }}
-    >
+    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
       {products.map((p) => (
         <ProductCard key={p.slug} product={p} enquiryPhone={p.enquiryPhone ?? category.enquiryPhone} />
       ))}
-    </motion.div>
+    </div>
   );
 }
 
@@ -108,6 +99,7 @@ function ProductCard({ product, enquiryPhone }: { product: CatalogProduct; enqui
   const glow = useMotionTemplate`radial-gradient(280px circle at ${gx}% ${gy}%, rgb(19 202 236 / 0.22), transparent 70%)`;
 
   const onMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType === "touch") return;
     const r = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - r.left) / r.width;
     const py = (e.clientY - r.top) / r.height;
@@ -123,7 +115,6 @@ function ProductCard({ product, enquiryPhone }: { product: CatalogProduct; enqui
 
   return (
     <motion.article
-      variants={{ hidden: { opacity: 0, y: 40 }, show: { opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] } } }}
       style={{ rotateX, rotateY, transformPerspective: 900 }}
       onPointerMove={onMove}
       onPointerLeave={onLeave}

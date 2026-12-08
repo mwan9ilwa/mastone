@@ -23,6 +23,7 @@ export function SectionEditor<K extends ContentKey>({
 }) {
   const [value, setValue] = useState(initial);
   const [saved, setSaved] = useState(initial);
+  const [revision, setRevision] = useState(0);
   const [errors, setErrors] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
   const dirty = JSON.stringify(value) !== JSON.stringify(saved);
@@ -30,31 +31,56 @@ export function SectionEditor<K extends ContentKey>({
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    const guardLink = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const anchor = (e.target as HTMLElement | null)?.closest("a");
+      if (!anchor || anchor.target === "_blank" || !anchor.href) return;
+      const dest = new URL(anchor.href, window.location.href);
+      if (dest.origin !== window.location.origin || dest.pathname === window.location.pathname) return;
+      if (!confirm("You have unsaved changes. Leave this section and discard them?")) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    document.addEventListener("click", guardLink, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", guardLink, true);
+    };
   }, [dirty]);
 
   const save = () =>
     startTransition(async () => {
-      const result = await saveSection(sectionKey, value);
-      if (result.ok) {
-        setSaved(value);
-        setErrors([]);
-        toast.success("Saved", { description: "The live site has been updated." });
-      } else {
-        setErrors(result.errors);
-        toast.error("Please fix the highlighted problems");
+      try {
+        const result = await saveSection(sectionKey, value);
+        if (result.ok) {
+          setValue(result.data);
+          setSaved(result.data);
+          setErrors([]);
+          toast.success("Saved", { description: "The live site has been updated." });
+        } else {
+          setErrors(result.errors);
+          toast.error("Please fix the highlighted problems");
+        }
+      } catch {
+        toast.error("Could not save changes. Please try again.");
       }
     });
 
   const reset = () => {
     if (!confirm(`Restore “${title}” to the original website content? Your changes to this section will be lost.`)) return;
     startTransition(async () => {
-      const original = await restoreDefault(sectionKey);
-      setValue(original);
-      setSaved(original);
-      setErrors([]);
-      toast.success("Restored the original content");
+      try {
+        const original = await restoreDefault(sectionKey);
+        setValue(original);
+        setSaved(original);
+        setRevision((r) => r + 1);
+        setErrors([]);
+        toast.success("Restored the original content");
+      } catch {
+        toast.error("Could not restore the original content. Please try again.");
+      }
     });
   };
 
@@ -65,7 +91,7 @@ export function SectionEditor<K extends ContentKey>({
           <h1 className="font-heading text-3xl font-bold tracking-wide text-navy uppercase">{title}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         </div>
-        <a href="/" target="_blank" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-deep hover:text-navy">
+        <a href="/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-deep hover:text-navy">
           View site <ExternalLink className="size-3.5" />
         </a>
       </header>
@@ -74,14 +100,14 @@ export function SectionEditor<K extends ContentKey>({
         <div role="alert" className="mt-6 rounded-xl bg-destructive/10 p-4 text-sm text-destructive">
           <p className="font-semibold">Couldn&apos;t save yet:</p>
           <ul className="mt-1 list-disc pl-5">
-            {errors.slice(0, 8).map((e) => (
-              <li key={e}>{e}</li>
+            {errors.slice(0, 8).map((e, i) => (
+              <li key={`${i}-${e}`}>{e}</li>
             ))}
           </ul>
         </div>
       )}
 
-      <div className="mt-6">{children(value, setValue)}</div>
+      <div key={revision} className="mt-6">{children(value, setValue)}</div>
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-white/90 backdrop-blur lg:left-64">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3 sm:px-8">
@@ -91,7 +117,17 @@ export function SectionEditor<K extends ContentKey>({
           <div className="flex items-center gap-3">
             {dirty && <span className="hidden text-sm text-muted-foreground sm:inline">Unsaved changes</span>}
             {dirty && (
-              <Button type="button" variant="outline" onClick={() => setValue(saved)} disabled={pending} className="h-10 px-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setValue(saved);
+                  setRevision((r) => r + 1);
+                  setErrors([]);
+                }}
+                disabled={pending}
+                className="h-10 px-4"
+              >
                 Discard
               </Button>
             )}

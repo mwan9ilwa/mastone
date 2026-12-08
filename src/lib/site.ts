@@ -9,6 +9,21 @@ export const navLinks = [
   { label: "Contact", href: "#contact" },
 ];
 
+/** Filters out optional homepage sections when empty so nav/footer never emit dead anchor links. */
+export function visibleNavLinks({
+  showShowcase = true,
+  showTestimonials = true,
+}: {
+  showShowcase?: boolean;
+  showTestimonials?: boolean;
+}) {
+  return navLinks.filter(
+    (link) =>
+      (showShowcase || link.href !== "#showcase") &&
+      (showTestimonials || link.href !== "#testimonials")
+  );
+}
+
 /**
  * Public origin of the site, used for canonical URLs, the sitemap, Open Graph tags and structured data.
  * Set NEXT_PUBLIC_SITE_URL to override the production domain. It is read at build time.

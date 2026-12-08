@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow, Barlow_Condensed } from "next/font/google";
-import Script from "next/script";
+import { BotpressChat } from "@/components/botpress-chat";
 import { MetaPixel } from "@/components/meta-pixel";
 import { Toaster } from "@/components/ui/sonner";
 import { siteDescription, siteKeywords, siteName, siteTitle, siteUrl } from "@/lib/site";
@@ -20,7 +20,7 @@ const barlowCondensed = Barlow_Condensed({
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: { default: siteTitle, template: "%s | Mastone Investments" },
+  title: { default: siteTitle, template: "%s | Mastone" },
   description: siteDescription,
   applicationName: siteName,
   keywords: siteKeywords,
@@ -68,14 +68,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <Toaster position="top-center" theme="light" richColors />
         <MetaPixel />
-        <Script
-          src="https://cdn.botpress.cloud/webchat/v5.0/inject.js"
-          strategy="beforeInteractive"
-        />
-        <Script
-          src="https://files.bpcontent.cloud/2026/11/05/09/20261105093908-4L8VQJE6.js"
-          strategy="beforeInteractive"
-        />
+        <BotpressChat />
       </body>
     </html>
   );

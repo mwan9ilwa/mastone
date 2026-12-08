@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUpRight, Mail, MapPin, Phone, Send } from "lucide-react";
+import { ArrowUpRight, Mail, Phone, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,34 +18,53 @@ const channels = (company: Company) => [
   ...(company.secondaryPhone
     ? [{ icon: Phone, label: "Call us (alternative line)", value: company.secondaryPhone, href: telHref(company.secondaryPhone) }]
     : []),
-  { icon: WhatsAppIcon, label: "WhatsApp", value: company.phone, href: `https://wa.me/${company.whatsapp}` },
+  {
+    icon: WhatsAppIcon,
+    label: "WhatsApp",
+    value: company.phone.replace(/\D/g, "") === company.whatsapp ? company.phone : `+${company.whatsapp}`,
+    href: `https://wa.me/${company.whatsapp}`,
+  },
   { icon: Mail, label: "Email", value: company.email, href: `mailto:${company.email}` },
   { icon: FacebookIcon, label: "Facebook", value: company.facebook, href: company.facebookUrl },
 ];
 
 export function Contact({ company, productCategories }: { company: Company; productCategories: ProductCategory[] }) {
-  const [interest, setInterest] = useState(productCategories[0].label);
+  const options = [
+    ...productCategories.map((c) => ({ id: c.id, label: c.label, enquiryPhone: c.enquiryPhone })),
+    { id: "parts-service", label: "Parts & Service", enquiryPhone: undefined },
+  ];
+  const [interestId, setInterestId] = useState(options[0].id);
 
   // There is no backend yet, so enquiries are handed to WhatsApp with the form pre-filled.
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const data = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    const selected = options.find((o) => o.id === interestId) ?? options[0];
     const text = [
       `Hello Mastone, I'd like a quote.`,
       `Name: ${data.get("name")}`,
       `Phone: ${data.get("phone")}`,
       data.get("company") ? `Company: ${data.get("company")}` : null,
       data.get("position") ? `Position: ${data.get("position")}` : null,
-      `Interested in: ${interest}`,
+      `Interested in: ${selected.label}`,
       `Message: ${data.get("message")}`,
     ]
       .filter(Boolean)
       .join("\n");
     // Categories with their own enquiry line (e.g. generators) route there; everything else goes to the main number.
-    const enquiryPhone = productCategories.find((c) => c.label === interest)?.enquiryPhone ?? company.whatsapp;
-    window.open(whatsappHref(enquiryPhone, text), "_blank", "noopener");
-    toast.success("Opening WhatsApp", { description: "Your enquiry is ready to send to our sales team." });
-    e.currentTarget.reset();
+    const enquiryPhone = selected.enquiryPhone ?? company.whatsapp;
+    const url = whatsappHref(enquiryPhone, text);
+    const opened = window.open(url, "_blank", "noopener");
+    if (opened) {
+      toast.success("Opening WhatsApp", { description: "Your enquiry is ready to send to our sales team." });
+      form.reset();
+    } else {
+      toast.info("Popup blocked by your browser", {
+        description: "Click Open WhatsApp to send your enquiry.",
+        action: { label: "Open WhatsApp", onClick: () => window.open(url, "_blank", "noopener") },
+      });
+    }
   };
 
   return (
@@ -118,20 +137,20 @@ export function Contact({ company, productCategories }: { company: Company; prod
             <fieldset className="mt-6">
               <legend className="mb-3 text-sm font-medium">I&apos;m interested in</legend>
               <div className="flex flex-wrap gap-2">
-                {[...productCategories.map((c) => c.label), "Parts & Service"].map((label) => (
+                {options.map((opt) => (
                   <button
                     type="button"
-                    key={label}
-                    onClick={() => setInterest(label)}
-                    aria-pressed={interest === label}
+                    key={opt.id}
+                    onClick={() => setInterestId(opt.id)}
+                    aria-pressed={interestId === opt.id}
                     className={cn(
                       "rounded-full border px-4 py-2 text-sm font-medium transition-all",
-                      interest === label
+                      interestId === opt.id
                         ? "border-brand bg-brand text-navy-900"
                         : "border-border bg-white text-muted-foreground hover:border-brand/50 hover:text-foreground"
                     )}
                   >
-                    {label}
+                    {opt.label}
                   </button>
                 ))}
               </div>

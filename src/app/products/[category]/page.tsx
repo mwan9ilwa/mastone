@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CtaBand, PageHeader, ServiceHighlights } from "@/components/catalog/page-parts";
+import { CtaBand, FaqSection, OverviewSection, PageHeader, ServiceHighlights } from "@/components/catalog/page-parts";
 import { ProductGrid } from "@/components/sections/products";
 import { buildCatalog, categoryCopy, findCategory } from "@/lib/catalog";
 import { getContent } from "@/lib/content/store";
@@ -33,7 +33,13 @@ export async function generateMetadata({ params }: PageProps<"/products/[categor
   const { category } = await load((await params).category);
   if (!category) return {};
   const copy = categoryCopy(category);
-  return pageMetadata({ title: copy.title, description: copy.description, path: category.href });
+  const cover = category.products[0];
+  return pageMetadata({
+    title: copy.title,
+    description: copy.description,
+    path: category.href,
+    image: cover ? { url: cover.image, alt: `${category.label} — ${cover.fullName}` } : undefined,
+  });
 }
 
 export default async function CategoryPage({ params }: PageProps<"/products/[category]">) {
@@ -59,11 +65,16 @@ export default async function CategoryPage({ params }: PageProps<"/products/[cat
               name: copy.title,
               description: copy.description,
               items: category.products.map((p) => ({ name: p.fullName, href: p.href, image: p.image })),
+              faqs: category.faqs,
             })
           ),
         }}
       />
-      <PageHeader crumbs={crumbs} eyebrow={`${category.products.length} models available`} title={copy.heading}>
+      <PageHeader
+        crumbs={crumbs}
+        eyebrow={`${category.products.length} ${category.products.length === 1 ? "model" : "models"} available`}
+        title={copy.heading}
+      >
         {copy.intro}
       </PageHeader>
 
@@ -77,6 +88,8 @@ export default async function CategoryPage({ params }: PageProps<"/products/[cat
         </div>
       </section>
 
+      <OverviewSection heading={`About ${category.label} in Zambia`} text={category.overview} />
+      <FaqSection heading={`${category.label} FAQs`} faqs={category.faqs} />
       <ServiceHighlights services={content.services} />
 
       {others.length > 0 && (
@@ -102,6 +115,7 @@ export default async function CategoryPage({ params }: PageProps<"/products/[cat
       <CtaBand
         title={`Get a quote for ${category.label.toLowerCase()}`}
         phone={category.enquiryPhone ?? content.company.phone}
+        whatsapp={category.enquiryPhone ?? content.company.whatsapp}
         message={`Hello Mastone, I'd like a quote for ${category.label.toLowerCase()}.`}
       />
     </>

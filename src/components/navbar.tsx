@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { motion, useMotionValueEvent, useScroll } from "motion/react";
 import { Menu, Phone } from "lucide-react";
 import { useLenis } from "lenis/react";
@@ -9,12 +10,28 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { telHref } from "@/lib/content/format";
-import { navLinks } from "@/lib/site";
+import { visibleNavLinks } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 /** On the home page links scroll to its sections; on inner pages (`home={false}`) they go back to them. */
-export function Navbar({ phone, home = true }: { phone: string; home?: boolean }) {
+export function Navbar({
+  phone,
+  home = true,
+  showShowcase = true,
+  showTestimonials = true,
+}: {
+  phone: string;
+  home?: boolean;
+  showShowcase?: boolean;
+  showTestimonials?: boolean;
+}) {
   const base = home ? "" : "/";
+  const links = visibleNavLinks({ showShowcase, showTestimonials });
+  const resolveHref = (href: string) => {
+    if (!home && href === "#products") return "/products";
+    if (!home && href === "#services") return "/services";
+    return base + href;
+  };
   const { scrollY } = useScroll();
   const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -30,8 +47,12 @@ export function Navbar({ phone, home = true }: { phone: string; home?: boolean }
 
   const go = (href: string) => {
     setOpen(false);
-    if (home) lenis?.scrollTo(href, { offset: -72 });
-    else router.push(base + href);
+    if (home) {
+      if (lenis) lenis.scrollTo(href, { offset: -72 });
+      else document.querySelector(href)?.scrollIntoView({ behavior: "smooth" });
+    } else {
+      router.push(resolveHref(href));
+    }
   };
 
   return (
@@ -44,20 +65,30 @@ export function Navbar({ phone, home = true }: { phone: string; home?: boolean }
       )}
     >
       <nav className="mx-auto flex h-18 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <a href={home ? "#home" : "/"} aria-label="Mastone Investments home" className="shrink-0">
+        <Link href={home ? "#home" : "/"} aria-label="Mastone Investments home" className="shrink-0">
           <Image src="/images/logo-white.png" alt="Mastone Investments Limited" width={354} height={101} className="h-9 w-auto sm:h-10" preload />
-        </a>
+        </Link>
 
         <ul className="hidden items-center gap-1 lg:flex">
-          {navLinks.map((link) => (
+          {links.map((link) => (
             <li key={link.href}>
-              <a
-                href={base + link.href}
-                className="group relative px-4 py-2 text-[0.95rem] font-medium text-white/80 transition-colors hover:text-white"
-              >
-                {link.label}
-                <span className="absolute inset-x-4 -bottom-0.5 h-0.5 origin-left scale-x-0 bg-brand transition-transform duration-300 group-hover:scale-x-100" />
-              </a>
+              {home ? (
+                <a
+                  href={link.href}
+                  className="group relative px-4 py-2 text-[0.95rem] font-medium text-white/80 transition-colors hover:text-white"
+                >
+                  {link.label}
+                  <span className="absolute inset-x-4 -bottom-0.5 h-0.5 origin-left scale-x-0 bg-brand transition-transform duration-300 group-hover:scale-x-100" />
+                </a>
+              ) : (
+                <Link
+                  href={resolveHref(link.href)}
+                  className="group relative px-4 py-2 text-[0.95rem] font-medium text-white/80 transition-colors hover:text-white"
+                >
+                  {link.label}
+                  <span className="absolute inset-x-4 -bottom-0.5 h-0.5 origin-left scale-x-0 bg-brand transition-transform duration-300 group-hover:scale-x-100" />
+                </Link>
+              )}
             </li>
           ))}
         </ul>
@@ -87,7 +118,7 @@ export function Navbar({ phone, home = true }: { phone: string; home?: boolean }
                 </SheetTitle>
               </SheetHeader>
               <ul className="flex flex-col gap-1 px-4">
-                {navLinks.map((link, i) => (
+                {links.map((link, i) => (
                   <motion.li
                     key={link.href}
                     initial={{ opacity: 0, x: 24 }}

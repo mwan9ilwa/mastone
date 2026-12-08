@@ -13,6 +13,23 @@ const nextConfig: NextConfig = {
       { source: `/products/${old}/:product`, destination: `${merged}/:product`, permanent: true },
     ]);
   },
+  async headers() {
+    const siteHeaders = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+      { key: "X-Frame-Options", value: "SAMEORIGIN" },
+    ];
+    const adminHeaders = [
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+    ];
+    return [
+      { source: "/(.*)", headers: siteHeaders },
+      { source: "/admin", headers: adminHeaders },
+      { source: "/admin/:path*", headers: adminHeaders },
+    ];
+  },
   experimental: {
     // Dashboard image uploads go through a Server Action; uploads are capped at 4 MB, plus multipart overhead.
     serverActions: { bodySizeLimit: "5mb" },

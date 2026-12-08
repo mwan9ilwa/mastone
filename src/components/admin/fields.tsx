@@ -69,22 +69,31 @@ export function SelectField<T extends string>({
 
 /** Upload an image (stored in the database) or type the path of one already in /public. */
 export function ImageField({ label, value, onChange, hint, className, dark }: FieldProps & { dark?: boolean }) {
+  const id = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, startUpload] = useTransition();
 
   const upload = (file: File) => {
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error("Images must be 4 MB or smaller");
+      return;
+    }
     const data = new FormData();
     data.set("file", file);
     startUpload(async () => {
-      const result = await uploadImage(data);
-      if ("error" in result) toast.error(result.error);
-      else onChange(result.url);
+      try {
+        const result = await uploadImage(data);
+        if ("error" in result) toast.error(result.error);
+        else onChange(result.url);
+      } catch {
+        toast.error("Image upload failed. Please try again.");
+      }
     });
   };
 
   return (
     <div className={cn("grid content-start gap-1.5", className)}>
-      <Label>{label}</Label>
+      <Label htmlFor={id}>{label}</Label>
       <div className="flex gap-3">
         <div
           className={cn(
@@ -100,7 +109,7 @@ export function ImageField({ label, value, onChange, hint, className, dark }: Fi
           )}
         </div>
         <div className="grid flex-1 content-start gap-2">
-          <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder="/images/… or upload" className="h-9 bg-white" />
+          <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} placeholder="/images/… or upload" className="h-9 bg-white" />
           <div className="flex gap-2">
             <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
               {uploading ? <Loader2 className="animate-spin" /> : <ImageUp />}
@@ -186,6 +195,43 @@ export function SpecsField({ label, values, onChange }: { label: string; values:
   );
 }
 
+type FaqItem = { question: string; answer: string };
+
+/** Question/answer rows rendered on category and product pages and emitted as FAQPage JSON-LD. */
+export function FaqListField({ label, values, onChange }: { label: string; values: FaqItem[]; onChange: (values: FaqItem[]) => void }) {
+  const set = (i: number, changes: Partial<FaqItem>) => onChange(values.with(i, { ...values[i], ...changes }));
+  return (
+    <div className="grid gap-2">
+      <Label>{label}</Label>
+      {values.map((faq, i) => (
+        <div key={i} className="grid gap-2 rounded-lg border border-border bg-secondary/40 p-3">
+          <div className="flex items-center gap-2">
+            <Input
+              value={faq.question}
+              onChange={(e) => set(i, { question: e.target.value })}
+              placeholder="e.g. Are spare parts available in Zambia?"
+              aria-label="Question"
+              className="h-9 flex-1 bg-white"
+            />
+            <ItemControls index={i} count={values.length} items={values} onChange={onChange} />
+          </div>
+          <Textarea
+            value={faq.answer}
+            rows={2}
+            onChange={(e) => set(i, { answer: e.target.value })}
+            placeholder="Write a concise, helpful answer for buyers."
+            aria-label="Answer"
+            className="bg-white"
+          />
+        </div>
+      ))}
+      <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => onChange([...values, { question: "", answer: "" }])}>
+        <Plus /> Add FAQ
+      </Button>
+    </div>
+  );
+}
+
 /**
  * A reorderable list of cards. `render` receives a `patch` helper that merges changes into that item.
  * With `collapsible`, cards start closed and open from their header; newly added cards open straight away.
@@ -207,8 +253,10 @@ export function ListEditor<T>({
   addLabel: string;
   collapsible?: boolean;
 }) {
-  // Open state is kept by position and moved along with the items below.
+  // Open state and stable React keys are kept by position and moved along with the items below.
   const [open, setOpen] = useState<boolean[]>([]);
+  const [entryIds, setEntryIds] = useState<number[]>(() => items.map((_, i) => i));
+  const nextId = useRef(items.length);
   const isOpen = (i: number) => !collapsible || (open[i] ?? false);
   const setAll = (value: boolean) => setOpen(items.map(() => value));
   const toggle = (i: number) => setOpen((o) => Array.from({ length: items.length }, (_, j) => (j === i ? !o[j] : (o[j] ?? false))));
@@ -226,7 +274,7 @@ export function ListEditor<T>({
         </div>
       )}
       {items.map((item, i) => (
-        <section key={i} className="rounded-xl bg-white ring-1 ring-border">
+        <section key={entryIds[i] ?? `item-${i}`} className="rounded-xl bg-white ring-1 ring-border">
           <header className={cn("flex items-center justify-between gap-3 px-4 py-2.5", isOpen(i) && "border-b border-border")}>
             <h3 className="min-w-0 flex-1 text-sm font-semibold text-navy">
               {collapsible ? (
@@ -247,14 +295,22 @@ export function ListEditor<T>({
               count={items.length}
               items={items}
               onChange={onChange}
-              onMoved={(to) =>
+              onMoved={(to) => {
                 setOpen((o) => {
                   const next = Array.from({ length: items.length }, (_, j) => o[j] ?? false);
                   [next[i], next[to]] = [next[to], next[i]];
                   return next;
-                })
-              }
-              onRemoved={() => setOpen((o) => o.filter((_, j) => j !== i))}
+                });
+                setEntryIds((ids) => {
+                  const next = Array.from({ length: items.length }, (_, j) => ids[j] ?? j);
+                  [next[i], next[to]] = [next[to], next[i]];
+                  return next;
+                });
+              }}
+              onRemoved={() => {
+                setOpen((o) => o.filter((_, j) => j !== i));
+                setEntryIds((ids) => ids.filter((_, j) => j !== i));
+              }}
             />
           </header>
           {isOpen(i) && <div className="p-4">{render(item, (changes) => onChange(items.with(i, { ...item, ...changes })), i)}</div>}
@@ -266,6 +322,7 @@ export function ListEditor<T>({
         className="h-10 justify-self-start"
         onClick={() => {
           setOpen((o) => [...Array.from({ length: items.length }, (_, j) => o[j] ?? false), true]);
+          setEntryIds((ids) => [...Array.from({ length: items.length }, (_, j) => ids[j] ?? j), nextId.current++]);
           onChange([...items, create()]);
         }}
       >

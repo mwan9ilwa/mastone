@@ -41,7 +41,7 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
   // Autoplay driven by rAF so the progress bar and the pause button stay in sync.
   useEffect(() => {
     progress.set(0);
-    if (paused) return;
+    if (paused || reduceMotion || slides.length <= 1) return;
     let raf = 0;
     let last = performance.now();
     let elapsed = 0;
@@ -54,7 +54,7 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [index, paused, paginate, progress]);
+  }, [index, paused, reduceMotion, slides.length, paginate, progress]);
 
   const slide = slides[index];
 
@@ -99,14 +99,14 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
           else if (info.offset.x > 80) paginate(-1);
         }}
       >
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={index}
             className="max-w-2xl"
             initial="hidden"
             animate="show"
             exit="exit"
-            variants={{ show: { transition: { staggerChildren: 0.12, delayChildren: 0.35 } } }}
+            variants={{ show: { transition: { staggerChildren: 0.12, delayChildren: 0.2 } } }}
           >
             <motion.span
               variants={fadeUp}
@@ -118,7 +118,7 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
 
             <p className="font-heading text-5xl leading-[0.92] font-bold tracking-tight uppercase sm:text-7xl lg:text-8xl">
               {slide.title.map((line, i) => (
-                <span key={line} className="block overflow-hidden pb-1">
+                <span key={i} className="block overflow-hidden pb-1">
                   <motion.span variants={maskUp} className={cn("block", i === 1 && "text-brand")}>
                     {line}
                   </motion.span>
@@ -156,14 +156,16 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
           <div className="flex flex-1 gap-3 sm:gap-6">
             {slides.map((s, i) => (
               <button
-                key={s.eyebrow}
+                key={`${s.eyebrow}-${i}`}
                 onClick={() => goTo(i)}
                 className="group flex-1 text-left sm:max-w-44"
                 aria-label={`Go to slide ${i + 1}: ${s.title.join(" ")}`}
                 aria-current={i === index}
               >
                 <span className="mb-2 hidden items-baseline gap-2 font-heading text-sm font-semibold tracking-wider uppercase sm:flex">
-                  <span className={cn("transition-colors", i === index ? "text-brand" : "text-white/40")}>0{i + 1}</span>
+                  <span className={cn("transition-colors", i === index ? "text-brand" : "text-white/40")}>
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
                   <span className={cn("truncate transition-colors", i === index ? "text-white" : "text-white/40 group-hover:text-white/70")}>
                     {s.title[1]}
                   </span>

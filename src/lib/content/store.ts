@@ -13,9 +13,13 @@ export async function readContent(): Promise<SiteContent> {
   for (const row of rows) {
     const key = row.key as ContentKey;
     if (!Object.hasOwn(contentSchemas, key)) continue;
-    const parsed = contentSchemas[key].safeParse(JSON.parse(row.value as string));
-    if (parsed.success) content[key] = parsed.data;
-    else console.error(`Ignoring invalid stored content for "${key}"`, parsed.error);
+    try {
+      const parsed = contentSchemas[key].safeParse(JSON.parse(row.value as string));
+      if (parsed.success) content[key] = parsed.data;
+      else console.error(`Ignoring invalid stored content for "${key}"`, parsed.error);
+    } catch (err) {
+      console.error(`Ignoring unreadable JSON for "${key}"`, err);
+    }
   }
   return content as SiteContent;
 }
@@ -26,6 +30,23 @@ export async function getContent(): Promise<SiteContent> {
   cacheTag(CONTENT_TAG);
   cacheLife("max");
   return readContent();
+}
+
+/** Cached last-updated timestamps per section (epoch ms), used for accurate sitemap `lastModified` values. */
+export async function getContentTimestamps(): Promise<Partial<Record<ContentKey, number>>> {
+  "use cache";
+  cacheTag(CONTENT_TAG);
+  cacheLife("max");
+  const { rows } = await (await db()).execute("SELECT key, updated_at FROM content");
+  const timestamps: Partial<Record<ContentKey, number>> = {};
+  for (const row of rows) {
+    const key = row.key as ContentKey;
+    const updatedAt = Number(row.updated_at);
+    if (Object.hasOwn(contentSchemas, key) && Number.isFinite(updatedAt) && updatedAt > 0) {
+      timestamps[key] = updatedAt;
+    }
+  }
+  return timestamps;
 }
 
 export async function writeSection<K extends ContentKey>(key: K, value: SiteContent[K]) {

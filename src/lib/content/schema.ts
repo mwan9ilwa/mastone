@@ -2,13 +2,52 @@ import { z } from "zod";
 import { getVideoEmbedUrl } from "./video";
 
 const text = z.string().trim().min(1, "Required");
-const image = z.string().trim().min(1, "Image is required");
+
+/** Local image path accepted by next/image (uploaded `/media/…` or static `/images/…`). */
+const isSafeLocalImage = (v: string) =>
+  v.startsWith("/") && !v.startsWith("//") && !v.includes("\\") && !v.includes("..") && !/[\r\n]/.test(v);
+
+const image = z
+  .string()
+  .trim()
+  .min(1, "Image is required")
+  .refine(isSafeLocalImage, "Upload an image or enter a site path starting with / (e.g. /images/products/excavator.png)");
+
+const optionalImage = z
+  .string()
+  .trim()
+  .transform((v) => v || undefined)
+  .refine((v) => !v || isSafeLocalImage(v), "Upload an image or enter a site path starting with /")
+  .optional();
+
 /** Blank optional fields are stored as absent rather than "". */
 const optionalText = z
   .string()
   .trim()
   .transform((v) => v || undefined)
   .optional();
+
+const optionalPhone = z
+  .string()
+  .trim()
+  .transform((v) => v || undefined)
+  .refine((v) => {
+    if (!v) return true;
+    const digits = v.replace(/\D/g, "");
+    return digits.length >= 8 && digits.length <= 15;
+  }, "Enter a valid phone number with 8–15 digits (e.g. +260 972 249 991)")
+  .optional();
+
+/** Optional sticky URL slug; empty falls back to the item's name/label. */
+const optionalSlug = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .transform((v) => v || undefined)
+  .refine((v) => !v || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v), "Use lowercase letters, numbers and hyphens (e.g. sunward-swe210)")
+  .optional();
+
+const httpUrl = z.url({ protocol: /^https?$/ });
 
 export const iconNames = [
   "Truck",
@@ -34,14 +73,16 @@ export const companySchema = z.object({
   tagline: text,
   phone: text,
   /** Optional second line, shown beside the main number. */
-  secondaryPhone: optionalText,
+  secondaryPhone: optionalPhone,
   whatsapp: z.string().trim().regex(/^\d{8,15}$/, "Digits only, with country code (e.g. 260979106666)"),
   email: z.email(),
   facebook: text,
-  facebookUrl: z.url(),
-  mapUrl: z.url(),
+  facebookUrl: httpUrl,
+  mapUrl: httpUrl,
   /** What the embedded map centres on: a place name, address or "lat, lng". Falls back to the address. */
   mapLocation: optionalText,
+  /** Optional business hours (e.g. "Mo-Fr 08:00-17:00, Sa 08:00-13:00") for local search structured data. */
+  openingHours: optionalText,
   address: z.array(text).min(1),
 });
 
@@ -53,28 +94,49 @@ export const heroSlideSchema = z.object({
   /** "photo" fills the slide; "product" floats a cut-out over a branded backdrop */
   kind: z.enum(["photo", "product"]),
   backdropWord: optionalText,
-  secondaryImage: optionalText,
+  secondaryImage: optionalImage,
 });
 
 export const specSchema = z.object({ label: text, value: text });
+export const faqSchema = z.object({ question: text, answer: text });
 
 export const productSchema = z.object({
   name: text,
   models: text,
   image,
   brand: text,
+  /** Sticky URL segment (/products/<category>/<slug>); leave blank to derive from brand + name. */
+  slug: optionalSlug,
   /** WhatsApp/phone number for enquiries about this product; overrides the category's. */
-  enquiryPhone: optionalText,
+  enquiryPhone: optionalPhone,
+  /** Multi-paragraph description shown on the product page (blank lines separate paragraphs; **bold** supported). */
+  overview: optionalText,
+  /** Optional custom search title (without the site name suffix). */
+  seoTitle: optionalText,
+  /** Optional custom meta description (~155 characters). */
+  seoDescription: optionalText,
   /** Technical specifications, shown in order on the product card. */
   specs: z.array(specSchema).default([]),
+  /** Optional buyer Q&As shown on the product page and in FAQPage structured data. */
+  faqs: z.array(faqSchema).default([]),
 });
 
 export const productCategorySchema = z.object({
   id: text,
   label: text,
   blurb: text,
+  /** Sticky URL segment (/products/<slug>); leave blank to derive from the category name. */
+  slug: optionalSlug,
   /** WhatsApp/phone number for enquiries about this category. Falls back to the company WhatsApp number. */
-  enquiryPhone: optionalText,
+  enquiryPhone: optionalPhone,
+  /** Optional Zambia-focused buying guide shown on the category page. */
+  overview: optionalText,
+  /** Optional custom search title (without the site name suffix). */
+  seoTitle: optionalText,
+  /** Optional custom meta description (~155 characters). */
+  seoDescription: optionalText,
+  /** Optional category-level FAQs shown on the category page and in FAQPage structured data. */
+  faqs: z.array(faqSchema).default([]),
   products: z.array(productSchema),
 });
 
@@ -104,7 +166,7 @@ export const testimonialSchema = z.object({
   name: text,
   position: optionalText,
   company: optionalText,
-  image: optionalText,
+  image: optionalImage,
 });
 
 export const showcaseItemSchema = z
@@ -112,9 +174,9 @@ export const showcaseItemSchema = z
     kind: z.enum(["photo", "video"]),
     title: text,
     description: optionalText,
-    image: optionalText,
+    image: optionalImage,
     videoUrl: optionalText,
-    poster: optionalText,
+    poster: optionalImage,
   })
   .superRefine((item, ctx) => {
     if (item.kind === "photo" && !item.image) {
@@ -154,6 +216,7 @@ export type Company = SiteContent["company"];
 export type HeroSlide = z.output<typeof heroSlideSchema>;
 export type Product = z.output<typeof productSchema>;
 export type ProductCategory = z.output<typeof productCategorySchema>;
+export type Faq = z.output<typeof faqSchema>;
 export type Brand = z.output<typeof brandSchema>;
 export type About = SiteContent["about"];
 export type Service = z.output<typeof serviceSchema>;

@@ -10,9 +10,9 @@ The technical SEO setup is in place, but the live sitemap currently uses a Verce
 | --- | --- | --- |
 | Title, description, keywords, canonical URL, `en_ZM` locale | `src/app/layout.tsx`, `src/app/page.tsx` | What the page is about and the one URL to rank |
 | `robots.txt` | `src/app/robots.ts` | Allows crawling and blocks `/admin` |
-| `sitemap.xml` with product images | `src/app/sitemap.ts` | Every product photo, so products can appear in Google Images |
-| Structured data (JSON-LD) | `src/lib/json-ld.ts` | Business name, address, phones, email, map, brands and the full product catalogue |
-| Social share image | `src/app/opengraph-image.tsx` | Preview card on WhatsApp, Facebook, LinkedIn and X |
+| `sitemap.xml` with product images & `lastmod` | `src/app/sitemap.ts` | Every product photo and real last-updated timestamps from the database |
+| Structured data (JSON-LD) | `src/lib/json-ld.ts` | Business info, optional `geo` & opening hours, brands, catalogue, breadcrumbs and `FAQPage` data |
+| Social share images | `src/app/opengraph-image.tsx`, `src/lib/metadata.ts` | Brand preview card on home/catalogue, and each product/category's own photo on WhatsApp, Facebook, LinkedIn and X |
 | Meta Pixel | `src/components/meta-pixel.tsx` | Records PageView events on public pages and client-side navigation |
 | One stable `<h1>`, alt text on images | `src/app/page.tsx`, sections | Clear page topic and image context |
 | `noindex` on the dashboard | `src/app/admin/layout.tsx` | Keeps admin pages out of Google |
@@ -76,18 +76,20 @@ Every category and product has its own page, generated from the dashboard conten
 
 | Page | Example | Title (shown in Google) |
 | --- | --- | --- |
-| Catalogue | `/products` | Construction, Mining & Agricultural Equipment for Sale in Zambia |
-| Category | `/products/excavators` | SUNWARD Excavators for Sale in Zambia |
-| Product | `/products/excavators/sunward-swe210` | SUNWARD SWE210 Hydraulic Excavator for Sale in Zambia |
+| Catalogue | `/products` | Equipment & Generators for Sale in Zambia \| Mastone |
+| Category | `/products/mining-and-construction-equipment` | SUNWARD Excavators, Loaders & Drill Rigs in Zambia \| Mastone |
+| Product | `/products/mining-and-construction-equipment/sunward-swe210` | SUNWARD SWE210 21-Tonne Excavator in Zambia \| Mastone |
+| Services & Parts | `/services` | Spare Parts & Equipment Servicing in Zambia \| Mastone |
 
-Each page has its own title, meta description, canonical URL, breadcrumbs (also as structured data, so Google can show them in results), a WhatsApp/call enquiry button and links to related products. Product pages use page and breadcrumb structured data, but do not currently declare `Product` rich-result data because prices, offers and reviews are not published. All pages are in `sitemap.xml`.
+Each page has its own title, meta description, canonical URL, share image, breadcrumbs (also as structured data, so Google can show them in results), optional overview and FAQ sections (with `FAQPage` JSON-LD), a WhatsApp/call enquiry button and links to related products. Product pages use `ItemPage`, image and breadcrumb structured data, but do not currently declare `Product` rich-result data because prices, offers and reviews are not published. All pages are in `sitemap.xml` with `lastmod` dates.
 
 How it works with the dashboard:
 
 - **Adding a product or category** creates its page automatically (rendered on first visit, then cached) and adds it to the sitemap.
-- **URLs come from the names:** the category label and the product's brand + name (e.g. "SUNWARD" + "SWE210" → `sunward-swe210`). **Renaming a product or category changes its URL** and the old URL stops working, which loses its Google ranking. Avoid renaming once pages are indexed; if you must, ask a developer to add a redirect in `next.config.ts`.
+- **Sticky URL slugs:** URLs default to the category label and the product's brand + name (e.g. "SUNWARD" + "SWE210" → `sunward-swe210`). Set the **URL slug** field in the dashboard under **SEO** to lock a page's URL so renaming the label or model later never breaks its indexed Google URL. If you do change an already-indexed URL, ask a developer to add a redirect in `next.config.ts`.
+- **Overview, SEO title/description & FAQs:** Each category and product has editable **Overview**, **SEO title**, **SEO meta description**, and **FAQs** fields in the dashboard to write Zambia-specific buying content and Q&As without code changes. Use the **Fill missing SEO** button at the top of `/admin/products` to populate empty SEO fields and lock existing URL slugs in one click without overwriting any custom edits.
 - **Fill in the "models" field with the product type** (e.g. "Hydraulic excavator", "4WD tractor"). It goes into the page title, and it's what people search for.
-- **Specs matter:** the first three specs appear in the Google description, and all of them on the page.
+- **Specs matter:** the first three specs appear in the default Google description, and all of them on the page.
 - **Prices:** accurate, public prices and matching offer data may make products eligible for Google's product rich results; eligibility does not guarantee that Google will show them. Never add invented prices, availability or reviews just to satisfy a test.
 
 Code: routes in `src/app/products/`, URLs and page copy in `src/lib/catalog.ts`, structured data in `src/lib/json-ld.ts`.

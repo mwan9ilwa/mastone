@@ -3,6 +3,7 @@ import { isUploaded } from "@/lib/content/format";
 import type { Brand } from "@/lib/content/schema";
 
 export function BrandMarquee({ brands }: { brands: Brand[] }) {
+  if (!brands.length) return null;
   const row = [...brands, ...brands];
   return (
     <section aria-label="Brands we supply" className="relative border-y border-border bg-white py-8">

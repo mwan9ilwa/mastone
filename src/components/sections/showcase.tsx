@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, X, ZoomIn } from "lucide-react";
 import { Reveal, SectionLabel } from "@/components/reveal";
 import { isUploaded } from "@/lib/content/format";
 import type { ShowcaseItem } from "@/lib/content/schema";
-import { getVideoEmbedUrl } from "@/lib/content/video";
+import { parseVideo } from "@/lib/content/video";
 
 export function Showcase({ items }: { items: ShowcaseItem[] }) {
   const [activePhoto, setActivePhoto] = useState<number | null>(null);
@@ -26,6 +26,7 @@ export function Showcase({ items }: { items: ShowcaseItem[] }) {
     );
   };
   const selectedPhoto = activePhoto === null ? null : photos[activePhoto];
+  if (items.length === 0) return null;
 
   return (
     <section id="showcase" className="relative overflow-hidden bg-secondary/60 py-24 sm:py-32">
@@ -41,35 +42,37 @@ export function Showcase({ items }: { items: ShowcaseItem[] }) {
           </p>
         </Reveal>
 
-        {items.length > 0 ? (
-          <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map((item, index) => (
-              <Reveal key={`${item.title}-${index}`} delay={(index % 3) * 0.08}>
-                <article className="group h-full overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-border transition-shadow hover:shadow-xl">
-                  <div className="relative aspect-[4/3] overflow-hidden bg-navy-900">
-                    {item.kind === "photo" && item.image ? (
-                      <button
-                        type="button"
-                        onClick={() => setActivePhoto(photos.indexOf(item))}
-                        aria-label={`View ${item.title} photo`}
-                        className="absolute inset-0 size-full cursor-zoom-in"
-                      >
-                        <Image
-                          src={item.image}
-                          alt={item.title}
-                          fill
-                          sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                          unoptimized={isUploaded(item.image)}
-                          className="object-cover transition-transform duration-700 group-hover:scale-105"
-                        />
-                        <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-navy-900/0 text-white/0 transition-colors group-hover:bg-navy-900/20 group-hover:text-white">
-                          <ZoomIn className="size-10" />
-                        </span>
-                      </button>
-                    ) : item.kind === "video" && item.videoUrl ? (
-                      isDirectVideo(item.videoUrl) ? (
+        <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((item, index) => (
+            <Reveal key={`${item.title}-${index}`} delay={(index % 3) * 0.08}>
+              <article className="group h-full overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-border transition-shadow hover:shadow-xl">
+                <div className="relative aspect-[4/3] overflow-hidden bg-navy-900">
+                  {item.kind === "photo" && item.image ? (
+                    <button
+                      type="button"
+                      onClick={() => setActivePhoto(photos.indexOf(item))}
+                      aria-label={`View ${item.title} photo`}
+                      className="absolute inset-0 size-full cursor-zoom-in"
+                    >
+                      <Image
+                        src={item.image}
+                        alt={item.title}
+                        fill
+                        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                        unoptimized={isUploaded(item.image)}
+                        className="object-cover transition-transform duration-700 group-hover:scale-105"
+                      />
+                      <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-navy-900/0 text-white/0 transition-colors group-hover:bg-navy-900/20 group-hover:text-white">
+                        <ZoomIn className="size-10" />
+                      </span>
+                    </button>
+                  ) : item.kind === "video" && item.videoUrl ? (
+                    (() => {
+                      const video = parseVideo(item.videoUrl);
+                      if (!video) return null;
+                      return video.kind === "file" ? (
                         <video
-                          src={item.videoUrl}
+                          src={video.src}
                           poster={item.poster}
                           controls
                           playsInline
@@ -81,7 +84,7 @@ export function Showcase({ items }: { items: ShowcaseItem[] }) {
                         </video>
                       ) : (
                         <iframe
-                          src={getVideoEmbedUrl(item.videoUrl) ?? ""}
+                          src={video.src}
                           title={item.title}
                           loading="lazy"
                           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -89,22 +92,18 @@ export function Showcase({ items }: { items: ShowcaseItem[] }) {
                           allowFullScreen
                           className="size-full border-0"
                         />
-                      )
-                    ) : null}
-                  </div>
-                  <div className="p-6">
-                    <h3 className="font-heading text-2xl font-bold tracking-wide text-navy uppercase">{item.title}</h3>
-                    {item.description && <p className="mt-2 leading-relaxed text-muted-foreground">{item.description}</p>}
-                  </div>
-                </article>
-              </Reveal>
-            ))}
-          </div>
-        ) : (
-          <p className="mx-auto mt-12 max-w-xl rounded-3xl border border-dashed border-navy/20 bg-white/70 px-6 py-10 text-center text-muted-foreground">
-            Project photos and videos will be featured here soon.
-          </p>
-        )}
+                      );
+                    })()
+                  ) : null}
+                </div>
+                <div className="p-6">
+                  <h3 className="font-heading text-2xl font-bold tracking-wide text-navy uppercase">{item.title}</h3>
+                  {item.description && <p className="mt-2 leading-relaxed text-muted-foreground">{item.description}</p>}
+                </div>
+              </article>
+            </Reveal>
+          ))}
+        </div>
       </div>
       <dialog
         ref={dialogRef}
@@ -114,6 +113,7 @@ export function Showcase({ items }: { items: ShowcaseItem[] }) {
           if (event.target === event.currentTarget) setActivePhoto(null);
         }}
         onKeyDown={(event) => {
+          if (photos.length <= 1) return;
           if (event.key === "ArrowLeft") movePhoto(-1);
           if (event.key === "ArrowRight") movePhoto(1);
         }}
@@ -133,7 +133,7 @@ export function Showcase({ items }: { items: ShowcaseItem[] }) {
               type="button"
               onClick={() => setActivePhoto(null)}
               aria-label="Close photo viewer"
-              className="absolute -top-12 right-0 grid size-10 place-items-center rounded-full bg-white/10 hover:bg-white/20"
+              className="absolute top-2 right-2 z-10 grid size-10 place-items-center rounded-full bg-black/60 hover:bg-black/80 sm:-top-12 sm:right-0 sm:bg-white/10 sm:hover:bg-white/20"
             >
               <X className="size-6" />
             </button>
@@ -163,8 +163,4 @@ export function Showcase({ items }: { items: ShowcaseItem[] }) {
       </dialog>
     </section>
   );
-}
-
-function isDirectVideo(url: string) {
-  return /\.(mp4|webm)(?:$|[?#])/i.test(url);
 }
