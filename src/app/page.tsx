@@ -24,11 +24,13 @@ export const metadata: Metadata = {
 export default async function Home() {
   const content = await getContent();
   const catalog = buildCatalog(content.productCategories);
+  const showShowcase = content.showcase.length > 0;
+  const showTestimonials = content.testimonials.length > 0;
 
   return (
     <SmoothScroll>
       <ScrollProgress />
-      <Navbar phone={content.company.phone} />
+      <Navbar phone={content.company.phone} showShowcase={showShowcase} showTestimonials={showTestimonials} />
       <main>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(homeJsonLd(content)) }} />
         {/* The hero headline rotates between slides, so the page's single, stable h1 lives here for search engines and screen readers. */}
@@ -46,8 +48,13 @@ export default async function Home() {
         <Testimonials testimonials={content.testimonials} />
         <Contact company={content.company} productCategories={content.productCategories} />
       </main>
-      <Footer company={content.company} brands={content.brands} catalog={catalog} />
-      {/* <WhatsAppButton whatsapp={content.company.whatsapp} /> */}
+      <Footer
+        company={content.company}
+        brands={content.brands}
+        catalog={catalog}
+        showShowcase={showShowcase}
+        showTestimonials={showTestimonials}
+      />
     </SmoothScroll>
   );
 }

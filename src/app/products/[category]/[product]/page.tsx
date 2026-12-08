@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { Breadcrumbs, CtaBand, EnquiryButtons, ServiceHighlights } from "@/components/catalog/page-parts";
+import { Breadcrumbs, CtaBand, EnquiryButtons, FaqSection, RichParagraphs, ServiceHighlights } from "@/components/catalog/page-parts";
 import { ProductGrid } from "@/components/sections/products";
 import { Badge } from "@/components/ui/badge";
 import { buildCatalog, findCategory, productCopy } from "@/lib/catalog";
@@ -37,7 +37,12 @@ export async function generateMetadata({ params }: PageProps<"/products/[categor
   const { category, product } = await load(await params);
   if (!category || !product) return {};
   const copy = productCopy(product, category);
-  return pageMetadata({ title: copy.title, description: copy.description, path: product.href });
+  return pageMetadata({
+    title: copy.title,
+    description: copy.description,
+    path: product.href,
+    image: { url: product.image, alt: `${product.fullName} ${product.models}` },
+  });
 }
 
 export default async function ProductPage({ params }: PageProps<"/products/[category]/[product]">) {
@@ -46,6 +51,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[cate
 
   const copy = productCopy(product, category);
   const phone = product.enquiryPhone ?? category.enquiryPhone ?? content.company.phone;
+  const whatsapp = product.enquiryPhone ?? category.enquiryPhone ?? content.company.whatsapp;
   const message = `Hello Mastone, I'd like a quote for the ${product.fullName}.`;
   const related = category.products.filter((p) => p.slug !== product.slug).slice(0, 4);
 
@@ -96,7 +102,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[cate
                 <p className="mt-3 text-xl text-white/80">{product.models}</p>
                 <p className="mt-6 leading-relaxed text-white/65">{copy.summary}</p>
                 <div className="mt-8">
-                  <EnquiryButtons phone={phone} message={message} dark />
+                  <EnquiryButtons phone={phone} whatsapp={whatsapp} message={message} dark />
                 </div>
               </div>
             </div>
@@ -105,24 +111,35 @@ export default async function ProductPage({ params }: PageProps<"/products/[cate
 
         <section className="bg-background py-16">
           <div className="mx-auto grid max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[2fr_1fr] lg:px-8">
-            <div>
-              <h2 className="font-heading text-3xl font-bold tracking-tight text-navy uppercase">
-                {product.fullName} specifications
-              </h2>
-              {product.specs.length ? (
-                <dl className="mt-6 divide-y divide-border rounded-2xl ring-1 ring-border">
-                  {product.specs.map((s, i) => (
-                    <div key={i} className="grid gap-1 px-5 py-3.5 sm:grid-cols-2 sm:gap-6">
-                      <dt className="text-sm text-muted-foreground">{s.label}</dt>
-                      <dd className="text-sm font-medium text-foreground">{s.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : (
-                <p className="mt-6 text-muted-foreground">
-                  Full specifications and configuration options are available on request. Message us for a detailed brochure.
-                </p>
+            <div className="space-y-12">
+              {product.overview && (
+                <div>
+                  <h2 className="font-heading text-3xl font-bold tracking-tight text-navy uppercase">
+                    About the {product.fullName}
+                  </h2>
+                  <RichParagraphs text={product.overview} className="mt-5 text-base" />
+                </div>
               )}
+
+              <div>
+                <h2 className="font-heading text-3xl font-bold tracking-tight text-navy uppercase">
+                  {product.fullName} specifications
+                </h2>
+                {product.specs.length ? (
+                  <dl className="mt-6 divide-y divide-border rounded-2xl ring-1 ring-border">
+                    {product.specs.map((s, i) => (
+                      <div key={i} className="grid gap-1 px-5 py-3.5 sm:grid-cols-2 sm:gap-6">
+                        <dt className="text-sm text-muted-foreground">{s.label}</dt>
+                        <dd className="text-sm font-medium text-foreground">{s.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className="mt-6 text-muted-foreground">
+                    Full specifications and configuration options are available on request. Message us for a detailed brochure.
+                  </p>
+                )}
+              </div>
             </div>
 
             <aside className="h-fit rounded-3xl bg-secondary/60 p-7 ring-1 ring-border">
@@ -160,8 +177,9 @@ export default async function ProductPage({ params }: PageProps<"/products/[cate
         </section>
       )}
 
+      <FaqSection heading={`${product.fullName} FAQs`} faqs={product.faqs} />
       <ServiceHighlights services={content.services} />
-      <CtaBand title={`Ready to order the ${product.fullName}?`} phone={phone} message={message} />
+      <CtaBand title={`Ready to order the ${product.fullName}?`} phone={phone} whatsapp={whatsapp} message={message} />
     </>
   );
 }

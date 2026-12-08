@@ -76,13 +76,21 @@ small so pages load well, especially on mobile connections.
   country code (8–15 digits, for example `260979106666`). The phone field is
   for display; the WhatsApp field powers WhatsApp enquiries. The Google Maps
   link and map location are separate: the former is the destination of map
-  links, while the latter sets the map's displayed location.
+  links, while the latter sets the map's displayed location (entering `lat, lng`
+  coordinates also populates Google LocalBusiness geo structured data). You can
+  also set **Opening hours** (e.g. `Mo-Fr 08:00-17:00, Sa 08:00-13:00`).
 - **Hero slides:** choose either a full-width photo or a product cut-out
   layout. Product slides can also have a second image and backdrop word.
 - **Products:** a category can have its own enquiry number; an individual
   product's number overrides the category number. If neither is set, enquiries
-  use the company's WhatsApp number. Add useful model/type text and
-  specifications so customers can identify the equipment.
+  use the company's WhatsApp number. Add useful model/type text, product
+  overviews (150–300 words tailored to buyers in Zambia), specifications and
+  FAQs so customers and search engines have detailed information. Expand
+  **SEO** on any category or product to lock its **URL slug** or override its
+  search title and meta description. You can also use **Fill missing SEO** at
+  the top of the Products editor to populate empty slugs, overviews, SEO titles,
+  descriptions and FAQs in one click (existing text is never overwritten; review
+  and select **Save changes** to publish).
 - **About:** wrap words in `**double asterisks**` to make them bold.
   Statistics can show thousands separators; turn that off for values such as
   years.
@@ -98,8 +106,9 @@ small so pages load well, especially on mobile connections.
   company and photo are optional.
 
 Adding or renaming a product or category affects its automatically generated
-catalogue page URL. Avoid renaming published items after they have been
-indexed by search engines; see the URL guidance in [the SEO guide](./SEO.md).
+catalogue page URL unless you set a **URL slug** under its SEO panel. Set a
+sticky slug before renaming published items after they have been indexed by
+search engines; see the URL guidance in [the SEO guide](./SEO.md).
 
 ## 6. Finish safely
 

@@ -1,10 +1,16 @@
 "use client";
 
+import { useState } from "react";
+import { ChevronDown, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ContentIcon } from "@/components/content-icons";
-import { FieldGrid, ImageField, ListEditor, SelectField, SpecsField, StringListField, TextField } from "@/components/admin/fields";
+import { FaqListField, FieldGrid, ImageField, ListEditor, SelectField, SpecsField, StringListField, TextField } from "@/components/admin/fields";
 import { SectionEditor } from "@/components/admin/section-editor";
 import { adminSections } from "@/components/admin/sections";
+import { productFullName, slugify } from "@/lib/catalog";
+import { fillMissingProductSeo } from "@/lib/content/seo-fill";
 import {
   iconNames,
   type ContentKey,
@@ -33,6 +39,29 @@ function Shell<K extends ContentKey>({
     <SectionEditor sectionKey={sectionKey} initial={initial} title={meta.title} description={meta.description}>
       {children}
     </SectionEditor>
+  );
+}
+
+function randomId() {
+  return globalThis.crypto?.randomUUID?.().slice(0, 8) ?? Math.random().toString(36).slice(2, 10);
+}
+
+/** Lets editors clear or retype a number cleanly without snapping empty strings back to 0 or NaN. */
+function NumberField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+  const [draft, setDraft] = useState(String(value));
+  const display = Number(draft) === value && draft.trim() !== "" ? draft : draft === "" ? "" : String(value);
+  return (
+    <TextField
+      label={label}
+      type="number"
+      value={display}
+      onChange={(v) => {
+        setDraft(v);
+        if (v.trim() === "") return;
+        const parsed = Number(v);
+        if (Number.isFinite(parsed)) onChange(parsed);
+      }}
+    />
   );
 }
 
@@ -74,7 +103,14 @@ export function CompanyEditor({ initial }: EditorProps<"company">) {
                 label="Map location"
                 {...field("mapLocation")}
                 placeholder="Chibombo, Zambia  or  -14.6567, 28.0733"
-                hint="What the map on the contact section shows: a place name, an address, or exact coordinates (right-click the spot in Google Maps to copy them). Leave blank to use the address."
+                hint="Place name, address, or exact coordinates (right-click the spot in Google Maps to copy them). Coordinates also populate Google LocalBusiness geo data."
+                className="sm:col-span-2"
+              />
+              <TextField
+                label="Opening hours (optional)"
+                {...field("openingHours")}
+                placeholder="Mo-Fr 08:00-17:00, Sa 08:00-13:00"
+                hint="Schema.org opening hours format for Google local search results."
                 className="sm:col-span-2"
               />
             </FieldGrid>
@@ -140,13 +176,42 @@ export function ProductsEditor({ initial }: EditorProps<"productCategories">) {
   return (
     <Shell sectionKey="productCategories" initial={initial}>
       {(categories, set) => (
-        <ListEditor
-          items={categories}
-          onChange={set}
-          addLabel="Add category"
-          collapsible
-          title={(c) => `${c.label} · ${c.products.length} product${c.products.length === 1 ? "" : "s"}`}
-          create={() => ({ id: crypto.randomUUID().slice(0, 8), label: "", blurb: "", products: [] })}
+        <div className="grid gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-4 ring-1 ring-border">
+            <div className="text-sm">
+              <p className="font-semibold text-navy">SEO copy &amp; sticky URLs</p>
+              <p className="text-muted-foreground">
+                Populate empty slugs, SEO titles, meta descriptions, overviews and FAQs without overwriting your edits.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const { categories: updated, filledFields, touchedItems } = fillMissingProductSeo(categories);
+                if (filledFields === 0) {
+                  toast.info("All matching SEO fields are already filled");
+                  return;
+                }
+                set(updated);
+                toast.success(`Filled ${filledFields} empty SEO field${filledFields === 1 ? "" : "s"}`, {
+                  description: `Updated ${touchedItems} item${touchedItems === 1 ? "" : "s"}. Review and click Save changes to publish.`,
+                });
+              }}
+            >
+              <Sparkles className="size-4" />
+              Fill missing SEO
+            </Button>
+          </div>
+
+          <ListEditor
+            items={categories}
+            onChange={set}
+            addLabel="Add category"
+            collapsible
+            title={(c) => `${c.label} · ${c.products.length} product${c.products.length === 1 ? "" : "s"}`}
+          create={() => ({ id: randomId(), label: "", blurb: "", faqs: [], products: [] })}
           render={(c, patch) => (
             <div className="grid gap-5">
               <FieldGrid>
@@ -161,6 +226,50 @@ export function ProductsEditor({ initial }: EditorProps<"productCategories">) {
                   className="sm:col-span-2"
                 />
               </FieldGrid>
+
+              <details className="group rounded-xl border border-border bg-secondary/30 p-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-navy [&::-webkit-details-marker]:hidden">
+                  <span>SEO, overview &amp; FAQs (optional)</span>
+                  <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="mt-4 grid gap-4">
+                  <FieldGrid>
+                    <TextField
+                      label="URL slug (optional)"
+                      value={c.slug ?? ""}
+                      onChange={(slug) => patch({ slug })}
+                      placeholder={c.label ? slugify(c.label) : "e.g. mining-and-construction-equipment"}
+                      hint="Locks /products/<slug> so renaming this category won’t break indexed Google URLs."
+                    />
+                    <TextField
+                      label="SEO title (optional)"
+                      value={c.seoTitle ?? ""}
+                      onChange={(seoTitle) => patch({ seoTitle })}
+                      placeholder="e.g. YTO Tractors for Sale in Zambia (60–300 HP)"
+                      hint="Aim for ~50 characters (“| Mastone” is added automatically)."
+                    />
+                    <TextField
+                      label="SEO meta description (optional)"
+                      multiline
+                      value={c.seoDescription ?? ""}
+                      onChange={(seoDescription) => patch({ seoDescription })}
+                      placeholder="Concise summary for Google results (~155 characters)."
+                      className="sm:col-span-2"
+                    />
+                    <TextField
+                      label="Category overview / buying guide (optional)"
+                      multiline
+                      value={c.overview ?? ""}
+                      onChange={(overview) => patch({ overview })}
+                      placeholder="Describe applications in Zambia, delivery areas, parts availability and support…"
+                      hint="Shown on the category page. Blank lines separate paragraphs; wrap words in **double asterisks** to bold."
+                      className="sm:col-span-2"
+                    />
+                  </FieldGrid>
+                  <FaqListField label="Category FAQs" values={c.faqs ?? []} onChange={(faqs) => patch({ faqs })} />
+                </div>
+              </details>
+
               <div className="grid gap-2 rounded-xl bg-secondary/60 p-3">
                 <Label>Products</Label>
                 <ListEditor
@@ -169,37 +278,82 @@ export function ProductsEditor({ initial }: EditorProps<"productCategories">) {
                   addLabel="Add product"
                   collapsible
                   title={(p) => [p.brand, p.name].filter(Boolean).join(" ")}
-                  create={() => ({ name: "", models: "", image: "", brand: "", specs: [] })}
+                  create={() => ({ name: "", models: "", image: "", brand: "", specs: [], faqs: [] })}
                   render={(p, patchProduct) => (
-                    <FieldGrid>
-                      <TextField label="Model / name" value={p.name} onChange={(name) => patchProduct({ name })} placeholder="SWE210" />
-                      <TextField label="Brand" value={p.brand} onChange={(brand) => patchProduct({ brand })} />
-                      <TextField
-                        label="Enquiry number (optional)"
-                        value={p.enquiryPhone ?? ""}
-                        onChange={(enquiryPhone) => patchProduct({ enquiryPhone })}
-                        placeholder={c.enquiryPhone ?? "Uses the category / main number"}
-                        hint="Overrides the category’s enquiry number for this product only."
-                        className="sm:col-span-2"
-                      />
-                      <TextField
-                        label="Type / description"
-                        value={p.models}
-                        onChange={(models) => patchProduct({ models })}
-                        placeholder="Hydraulic excavator"
-                        className="sm:col-span-2"
-                      />
-                      <ImageField label="Image" value={p.image} onChange={(image) => patchProduct({ image })} hint="Transparent PNGs look best" className="sm:col-span-2" />
-                      <div className="sm:col-span-2">
-                        <SpecsField label="Specifications" values={p.specs} onChange={(specs) => patchProduct({ specs })} />
-                      </div>
-                    </FieldGrid>
+                    <div className="grid gap-4">
+                      <FieldGrid>
+                        <TextField label="Model / name" value={p.name} onChange={(name) => patchProduct({ name })} placeholder="SWE210" />
+                        <TextField label="Brand" value={p.brand} onChange={(brand) => patchProduct({ brand })} />
+                        <TextField
+                          label="Enquiry number (optional)"
+                          value={p.enquiryPhone ?? ""}
+                          onChange={(enquiryPhone) => patchProduct({ enquiryPhone })}
+                          placeholder={c.enquiryPhone ?? "Uses the category / main number"}
+                          hint="Overrides the category’s enquiry number for this product only."
+                          className="sm:col-span-2"
+                        />
+                        <TextField
+                          label="Type / description"
+                          value={p.models}
+                          onChange={(models) => patchProduct({ models })}
+                          placeholder="Hydraulic excavator"
+                          className="sm:col-span-2"
+                        />
+                        <ImageField label="Image" value={p.image} onChange={(image) => patchProduct({ image })} hint="Transparent PNGs look best" className="sm:col-span-2" />
+                        <TextField
+                          label="Product overview (optional — recommended for SEO)"
+                          multiline
+                          value={p.overview ?? ""}
+                          onChange={(overview) => patchProduct({ overview })}
+                          placeholder="150–300 words covering ideal jobs in Zambia, delivery, warranty, spare parts and servicing…"
+                          hint="Shown on the product page. Separate paragraphs with a blank line; **bold** supported."
+                          className="sm:col-span-2"
+                        />
+                        <div className="sm:col-span-2">
+                          <SpecsField label="Specifications" values={p.specs} onChange={(specs) => patchProduct({ specs })} />
+                        </div>
+                      </FieldGrid>
+
+                      <details className="group rounded-xl border border-border bg-secondary/30 p-3">
+                        <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-navy [&::-webkit-details-marker]:hidden">
+                          <span>SEO overrides &amp; FAQs (optional)</span>
+                          <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+                        </summary>
+                        <div className="mt-4 grid gap-4">
+                          <FieldGrid>
+                            <TextField
+                              label="URL slug (optional)"
+                              value={p.slug ?? ""}
+                              onChange={(slug) => patchProduct({ slug })}
+                              placeholder={p.name ? slugify(productFullName(p)) : "e.g. sunward-swe210"}
+                              hint="Locks the product URL even if you rename the model later."
+                            />
+                            <TextField
+                              label="SEO title (optional)"
+                              value={p.seoTitle ?? ""}
+                              onChange={(seoTitle) => patchProduct({ seoTitle })}
+                              placeholder="Overrides auto-generated title (~50 chars)"
+                            />
+                            <TextField
+                              label="SEO meta description (optional)"
+                              multiline
+                              value={p.seoDescription ?? ""}
+                              onChange={(seoDescription) => patchProduct({ seoDescription })}
+                              placeholder="Overrides auto-generated Google snippet (~155 chars)."
+                              className="sm:col-span-2"
+                            />
+                          </FieldGrid>
+                          <FaqListField label="Product FAQs" values={p.faqs ?? []} onChange={(faqs) => patchProduct({ faqs })} />
+                        </div>
+                      </details>
+                    </div>
                   )}
                 />
               </div>
             </div>
           )}
-        />
+          />
+        </div>
       )}
     </Shell>
   );
@@ -253,7 +407,7 @@ export function AboutEditor({ initial }: EditorProps<"about">) {
               create={() => ({ value: 0, label: "", format: true })}
               render={(s, patch) => (
                 <FieldGrid className="sm:grid-cols-3">
-                  <TextField label="Number" type="number" value={String(s.value)} onChange={(v) => patch({ value: Number(v) })} />
+                  <NumberField label="Number" value={s.value} onChange={(value) => patch({ value })} />
                   <TextField label="Suffix (optional)" value={s.suffix ?? ""} onChange={(suffix) => patch({ suffix })} placeholder="+ or kVA" />
                   <TextField label="Label" value={s.label} onChange={(label) => patch({ label })} />
                   <label className="flex items-center gap-2 text-sm sm:col-span-3">

@@ -30,6 +30,7 @@ export function Industries({ industries }: { industries: Industry[] }) {
     };
   }, []);
   const bar = useTransform(scrollYProgress, [0, 1], [0, 1]);
+  if (!industries.length) return null;
 
   return (
     <section id="industries" ref={ref} className="relative h-[300vh] bg-background">
@@ -60,7 +61,9 @@ export function Industries({ industries }: { industries: Industry[] }) {
                 <div className="grid size-14 place-items-center rounded-2xl bg-brand text-navy-900">
                   <ContentIcon name={ind.icon} className="size-7" />
                 </div>
-                <span className="font-heading text-7xl leading-none font-bold text-white/10">0{i + 1}</span>
+                <span className="font-heading text-7xl leading-none font-bold text-white/10">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
               </div>
               <div className="relative mx-auto h-[42%] w-[80%]">
                 <Image

@@ -6,7 +6,7 @@ import { FacebookIcon, WhatsAppIcon } from "@/components/icons";
 import { telHref } from "@/lib/content/format";
 import type { CatalogCategory } from "@/lib/catalog";
 import type { Brand, Company } from "@/lib/content/schema";
-import { navLinks } from "@/lib/site";
+import { visibleNavLinks } from "@/lib/site";
 
 const socials = (company: Company) => [
   { label: `Call ${company.phone}`, href: telHref(company.phone), icon: Phone },
@@ -21,12 +21,17 @@ export function Footer({
   brands,
   catalog,
   home = true,
+  showShowcase = true,
+  showTestimonials = true,
 }: {
   company: Company;
   brands: Brand[];
   catalog: CatalogCategory[];
   home?: boolean;
+  showShowcase?: boolean;
+  showTestimonials?: boolean;
 }) {
+  const links = visibleNavLinks({ showShowcase, showTestimonials });
   return (
     <footer className="relative overflow-hidden bg-navy-900 text-white">
       <div className="h-1 bg-gradient-to-r from-brand via-brand-deep to-brand" />
@@ -54,8 +59,15 @@ export function Footer({
           </ul>
         </div>
 
-        <FooterList title="Company" items={navLinks.map((l) => ({ label: l.label, href: (home ? "" : "/") + l.href }))} />
-        <FooterList title="Products" items={[...catalog.map((c) => ({ label: c.label, href: c.href })), { label: "All products", href: "/products" }]} />
+        <FooterList title="Company" items={links.map((l) => ({ label: l.label, href: (home ? "" : "/") + l.href }))} />
+        <FooterList
+          title="Products"
+          items={[
+            ...catalog.map((c) => ({ label: c.label, href: c.href })),
+            { label: "All products", href: "/products" },
+            { label: "Spare parts & services", href: "/services" },
+          ]}
+        />
 
         <div>
           <h4 className="font-heading text-lg font-bold tracking-widest text-brand uppercase">Get in touch</h4>
@@ -87,7 +99,7 @@ export function Footer({
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-6 text-xs text-white/50 sm:flex-row sm:px-6 lg:px-8">
           <p>© <CurrentYear /> {company.name}. All rights reserved.</p>
-          <p className="tracking-wide">Authorised supplier · {brands.map((b) => b.name).join(" · ")}</p>
+          <p className="tracking-wide">Partner brands · {brands.map((b) => b.name).join(" · ")}</p>
         </div>
       </div>
 

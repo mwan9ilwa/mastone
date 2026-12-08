@@ -33,10 +33,10 @@ export function generateStaticParams() {
 }
 
 export default async function SectionPage({ params }: PageProps<"/admin/[section]">) {
+  await requireAdmin();
   const { section } = await params;
   const meta = adminSections.find((s) => s.slug === section);
   if (!meta) notFound();
-  await requireAdmin();
 
   // Read straight from the database (not the public cache) so the editor always starts from what's saved.
   const content = await readContent();
